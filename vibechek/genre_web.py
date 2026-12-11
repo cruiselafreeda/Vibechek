@@ -452,7 +452,7 @@ def _iri_to_uri(url: str) -> str:
 # ---------------------------------------------------------------------------
 # Search
 # ---------------------------------------------------------------------------
-def _ddgs_results(query: str, n: int = 6) -> list[dict[str, str]]:
+def _ddgs_results(query: str, n: int = 14) -> list[dict[str, str]]:
     """Keyless web search → [{title, body, url}] (lazy ddgs import).
 
     One retry with a short sleep: sequential per-track queries over a large
@@ -467,8 +467,8 @@ def _ddgs_results(query: str, n: int = 6) -> list[dict[str, str]]:
     last: Exception | None = None
     for attempt in range(2):
         try:
-            with DDGS() as d:
-                res = d.text(query, max_results=n)
+            with DDGS(timeout=5) as d:
+                res = d.text(query, max_results=n, backend="brave,startpage,yahoo")
             break
         except Exception as e:  # noqa: BLE001
             last = e
