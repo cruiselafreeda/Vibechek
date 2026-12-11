@@ -349,8 +349,8 @@ FIELD_GEN = re.compile(
 # when the first left the track unresolved.
 QUERIES: tuple[Any, ...] = (
     lambda a, t: f"{a} {t} genre beatport",
-    lambda a, t: f'{a} "{t}" site:traxsource.com/track',
-    lambda a, t: f'{a} "{t}" style',
+    lambda a, t: f'{a} "{t}" site:traxsource.com',
+    lambda a, t: f'{a} "{t.split(" (", 1)[0].split(" [", 1)[0]}" site:traxsource.com',
 )
 
 
