@@ -940,7 +940,7 @@ def resolve(
         return empty
 
     diagnostics = {"results": 0, "catalog_pages": 0, "pages_read": 0,
-                   "identity_matches": 0, "genre_fields": 0, "page_errors": {}}
+                   "identity_matches": 0, "genre_fields": 0, "page_errors": {}, "search_domains": []}
     empty["diagnostics"] = diagnostics
     hits: list[dict[str, Any]] = []
     used_web = False
@@ -960,6 +960,10 @@ def resolve(
                 continue
             used_web = True
             diagnostics["results"] += len(results)
+            for result in results:
+                domain = _host_of(result["url"])
+                if domain and domain not in diagnostics["search_domains"]:
+                    diagnostics["search_domains"].append(domain)
             # Authoritative domains first: the page cap would otherwise be spent
             # on youtube/spotify shells that never state a genre.
             ranked = sorted(
