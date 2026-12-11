@@ -349,6 +349,7 @@ FIELD_GEN = re.compile(
 # when the first left the track unresolved.
 QUERIES: tuple[Any, ...] = (
     lambda a, t: f"{a} {t} genre beatport",
+    lambda a, t: f'{a} "{t}" site:traxsource.com/track',
     lambda a, t: f'{a} "{t}" style',
 )
 
@@ -938,6 +939,9 @@ def resolve(
     if not (artist and title) or not use_web:
         return empty
 
+    diagnostics = {"results": 0, "catalog_pages": 0, "pages_read": 0,
+                   "identity_matches": 0, "genre_fields": 0, "page_errors": {}}
+    empty["diagnostics"] = diagnostics
     hits: list[dict[str, Any]] = []
     used_web = False
     search_error = ""
@@ -955,6 +959,7 @@ def resolve(
             if not results:
                 continue
             used_web = True
+            diagnostics["results"] += len(results)
             # Authoritative domains first: the page cap would otherwise be spent
             # on youtube/spotify shells that never state a genre.
             ranked = sorted(
@@ -962,6 +967,8 @@ def resolve(
                 for ri, r in enumerate(results) if r["url"] and r["url"] not in seen_urls
             )
             cands = [u for _, _, u in ranked][:MAX_FETCH_ATTEMPTS]
+            cands = [url for url in cands if _domain_tier(url) in ("A", "B")]
+            diagnostics["catalog_pages"] += len(cands)
             seen_urls.update(cands)
             if not cands:
                 continue
@@ -969,14 +976,23 @@ def resolve(
                 metas = list(ex.map(_fetch_page, cands))
             kept = 0
             for p in metas:
-                if not p["text"] or kept >= MAX_PAGES_PER_QUERY:
+                if not p["text"]:
+                    key = str(p["status"] or "fetch refused or unavailable")
+                    diagnostics["page_errors"][key] = diagnostics["page_errors"].get(key, 0) + 1
+                    continue
+                diagnostics["pages_read"] += 1
+                if kept >= MAX_PAGES_PER_QUERY:
                     continue
                 kept += 1
                 if not _identity_ok(_norm(p["text"]), artist, title):
                     continue
+                if _title_core(title) != _norm(title) and not _whole_phrase_in(_norm(title), _norm(p["text"])):
+                    continue
+                diagnostics["identity_matches"] += 1
                 got = _parse_field(p["text"], p["tier"])
                 if not got or not _quote_verified(got[2], p["text"]):
                     continue
+                diagnostics["genre_fields"] += 1
                 hits.append({"genre": got[0], "raw": got[1], "quote": got[2],
                              "tier": p["tier"], "host": p["host"],
                              "url": p.get("final_url") or p["url"]})
